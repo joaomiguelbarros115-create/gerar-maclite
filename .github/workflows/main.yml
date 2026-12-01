@@ -108,15 +108,25 @@ jobs:
           mkdir -p config/hooks/live
           cat > config/hooks/live/0100-whitesur.hook.chroot <<'EOF'
           #!/bin/sh
-          set -e
+          # Instala o tema WhiteSur. Se algo falhar, o build continua (sem o tema) e o motivo aparece no log.
+          export HOME=/root
+          set -x
           cd /tmp
-          git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git
-          git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git
-          (cd WhiteSur-gtk-theme && ./install.sh -c Light -t default -l)
-          mkdir -p /etc/skel/.config
-          cp -r /root/.config/gtk-4.0 /etc/skel/.config/ 2>/dev/null || true
-          (cd WhiteSur-icon-theme && ./install.sh)
+          git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git || true
+          git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git || true
+          if [ -d WhiteSur-gtk-theme ]; then
+            (cd WhiteSur-gtk-theme && bash ./install.sh -c Light -t default) || echo "AVISO: tema GTK falhou"
+          fi
+          if [ -d WhiteSur-icon-theme ]; then
+            (cd WhiteSur-icon-theme && bash ./install.sh) || echo "AVISO: icones falharam"
+          fi
+          # GTK4/libadwaita (Loja de Apps): copia o tema para o perfil padrao
+          mkdir -p /etc/skel/.config/gtk-4.0
+          if [ -d /usr/share/themes/WhiteSur-Light/gtk-4.0 ]; then
+            cp -rL /usr/share/themes/WhiteSur-Light/gtk-4.0/. /etc/skel/.config/gtk-4.0/ || true
+          fi
           rm -rf /tmp/WhiteSur-*
+          exit 0
           EOF
           chmod +x config/hooks/live/0100-whitesur.hook.chroot
 
@@ -126,6 +136,7 @@ jobs:
           set -e
           cd /tmp
           wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          apt-get update
           apt-get install -y ./google-chrome-stable_current_amd64.deb
           rm -f google-chrome-stable_current_amd64.deb
           EOF
@@ -259,4 +270,3 @@ jobs:
           path: maclite/live-image-amd64.hybrid.iso
           compression-level: 0
           retention-days: 7
-          
